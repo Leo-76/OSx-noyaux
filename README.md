@@ -1,17 +1,23 @@
-# Kern-Linux-PureDarwin
+# osx-noyaux
+
+**Projet personnel sans aucun lien avec Apple ni avec Linux** (ni affiliation, ni code).
 
 La même organisation de fichiers pour deux noyaux, pour comparer élément par élément.
 
-**C'est un exercice d'organisation.** Les deux noyaux démarrent sous QEMU, mais restent
-des jouets : ce ne sont ni Linux ni XNU. Le code est très réduit, écrit pour ce dépôt ;
+**C'est un exercice d'organisation. Ce ne sont ni Linux ni PureDarwin** : deux petits
+noyaux jouets qui démarrent depuis un même CD. Le code est très réduit, écrit pour ce dépôt ;
 aucune ligne ne vient de Linux, de XNU ni de PureDarwin. PureDarwin utilise le noyau XNU
 d'Apple : le côté `puredarwin/` montre donc la façon de faire de XNU.
 
 ## Démarrer
 
-    ./construire.sh       # fabrique build/linux.iso et build/puredarwin.iso (Docker)
-    ./essai_qemu.py       # démarre les deux et vérifie
-    qemu-system-x86_64 -cdrom build/linux.iso -serial stdio
+    ./construire.sh       # fabrique build/osx.iso (Docker)
+    ./essai_qemu.py       # démarre les deux entrées et vérifie
+    qemu-system-x86_64 -cdrom build/osx.iso -serial stdio
+
+Le CD (BIOS) affiche un menu GRUB à deux entrées : « à la façon de Linux » (par défaut,
+après 15 s) et « à la façon de XNU / PureDarwin ». GRUB, présent sur le CD, est un
+logiciel libre tiers sous GPL ; il ne fait que charger les noyaux.
 
 Au démarrage : essais de chaque élément, puis un shell en mode utilisateur
 (`aide`, `echo`, `cat`, `ls`, `pwd`, `id`, `panique`). Clavier AZERTY sans accents.

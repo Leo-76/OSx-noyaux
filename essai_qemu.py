@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Démarre chaque ISO dans QEMU, tape des commandes sur le port série, vérifie."""
-import subprocess, sys, time, os
+"""Démarre chaque entrée du CD dans QEMU, tape des commandes sur le port série, vérifie."""
+import subprocess, sys, time, os, socket, tempfile
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 echecs = 0
-for nom in ("linux", "puredarwin"):
+for rang, nom in enumerate(("linux", "puredarwin")):
+    prise = os.path.join(tempfile.mkdtemp(), "moniteur")
     q = subprocess.Popen(
-        ["qemu-system-x86_64", "-cdrom", f"build/{nom}.iso", "-display", "none",
-         "-serial", "stdio", "-no-reboot", "-m", "128"],
+        ["qemu-system-x86_64", "-cdrom", "build/osx.iso", "-display", "none",
+         "-serial", "stdio", "-monitor", f"unix:{prise},server,nowait", "-no-reboot", "-m", "128"],
         stdin=subprocess.PIPE, stdout=subprocess.PIPE)
     os.set_blocking(q.stdout.fileno(), False)
     recu = b""
@@ -17,6 +18,13 @@ for nom in ("linux", "puredarwin"):
             recu += q.stdout.read() or b""
             time.sleep(0.05)
         return motif in recu
+    # Menu GRUB : descendre jusqu'à l'entrée voulue puis Entrée.
+    time.sleep(5)
+    moniteur = socket.socket(socket.AF_UNIX)
+    moniteur.connect(prise)
+    for touche in ["down"] * rang + ["ret"]:
+        moniteur.sendall(f"sendkey {touche}\n".encode())
+        time.sleep(0.5)
     pret = attendre(b"$ ")
     for c in ["aide", "echo bonjour", "ls", "cat bonjour.txt", "pwd", "id",
               "cat absent", "panique"]:
