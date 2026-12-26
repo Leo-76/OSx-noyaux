@@ -3,8 +3,10 @@
 set -eu
 cd "$(dirname "$0")"
 mkdir -p build
+IMAGE="${IMAGE:-osx-noyaux-outils}"
+docker image inspect "$IMAGE" >/dev/null 2>&1 || docker build --platform linux/amd64 -t "$IMAGE" - < Dockerfile
 docker run --rm --platform linux/amd64 -v "$PWD:/src:ro" -v "$PWD/build:/out" -w /src \
-    "${IMAGE:-posix-noyau-outils}" sh -euc '
+    "$IMAGE" sh -euc '
 CF="-ffreestanding -fno-pic -fno-pie -fno-stack-protector -fcf-protection=none \
     -mno-red-zone -mgeneral-regs-only -fno-asynchronous-unwind-tables \
     -fno-tree-loop-distribute-patterns -O1 -Wall -Wextra -c"

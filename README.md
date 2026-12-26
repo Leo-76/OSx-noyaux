@@ -9,3 +9,5 @@ Deux petits noyaux jouets, un fichier par élément, pour comparer l'organisatio
     ./essai_qemu.py       # démarre les deux entrées (QEMU)
 
 Le CD démarre avec GRUB (logiciel tiers, licence GPL).
+
+Licence MIT (fichier `LICENSE`).
