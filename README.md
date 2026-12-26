@@ -60,7 +60,6 @@ Les mêmes résultats sur les deux entrées.
   et `tests/pts` (suite POSIX externe).
 - Essayé sous QEMU seulement.
 
-Le CD démarre avec GRUB, logiciel tiers sous licence GPL
-(sources Debian : <https://sources.debian.org/src/grub2/>).
+
 
 Licence MIT (fichier `LICENSE`).
