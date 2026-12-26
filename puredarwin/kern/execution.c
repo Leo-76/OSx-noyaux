@@ -1,7 +1,7 @@
 /* XNU exécute des fichiers Mach-O, parfois « fat » (plusieurs processeurs). */
 #include "../autre/noyau.h"
 
-int executer_init(const char *chemin);
+#include "../../commun/materiel.h"
 
 int format_reconnu(const unsigned char *e)
 {
@@ -12,7 +12,11 @@ int format_reconnu(const unsigned char *e)
     return -1;
 }
 
+/* Aucun disque : « init » est le shell déjà présent dans le noyau. */
 int executer_init(const char *chemin)
 {
-    return chemin && chemin[0] == '/' ? 0 : ENOENT;    /* chargement non écrit */
+    void essais_noyau(void);
+    if (!chemin || chemin[0] != '/') return ENOENT;
+    essais_noyau();
+    lancer_utilisateur();
 }

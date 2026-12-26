@@ -2,14 +2,35 @@
 
 La même organisation de fichiers pour deux noyaux, pour comparer élément par élément.
 
-**C'est un exercice d'organisation, pas un noyau : rien ici ne démarre.**
-Le code est un modèle très réduit, écrit pour ce dépôt ; aucune ligne ne vient de Linux,
-de XNU ni de PureDarwin. PureDarwin utilise le noyau XNU d'Apple : le côté
-`puredarwin/` montre donc la façon de faire de XNU.
+**C'est un exercice d'organisation.** Les deux noyaux démarrent sous QEMU, mais restent
+des jouets : ce ne sont ni Linux ni XNU. Le code est très réduit, écrit pour ce dépôt ;
+aucune ligne ne vient de Linux, de XNU ni de PureDarwin. PureDarwin utilise le noyau XNU
+d'Apple : le côté `puredarwin/` montre donc la façon de faire de XNU.
+
+## Démarrer
+
+    ./construire.sh       # fabrique build/linux.iso et build/puredarwin.iso (Docker)
+    ./essai_qemu.py       # démarre les deux et vérifie
+    qemu-system-x86_64 -cdrom build/linux.iso -serial stdio
+
+Au démarrage : essais de chaque élément, puis un shell en mode utilisateur
+(`aide`, `echo`, `cat`, `ls`, `pwd`, `id`, `panique`). Clavier AZERTY sans accents.
+
+## Limites
+
+- Pas de protection mémoire : le programme utilisateur voit toute la mémoire.
+- Un seul processeur, un seul programme. Pas de `fork` ni d'`execve` réels : le shell
+  appelle les commandes comme des fonctions. `fork` n'est essayé que dans le noyau, sur ses tables.
+- Disque et fichiers sont des tableaux en mémoire.
+- « Format ELF / Mach-O » : seul l'en-tête est reconnu, rien n'est chargé.
+- Les deux noyaux sont compilés en ELF avec GCC (le vrai XNU est en Mach-O) et démarrés
+  par GRUB, sur PC avec BIOS. Pas essayé sur une vraie machine ni en UEFI.
 
 ## Arborescence
 
-    linux/  et  puredarwin/
+    commun/  matériel du PC, identique pour les deux (démarrage 64 bits, écran,
+           port série, clavier, horloge, changement de contexte, shell)
+  linux/  et  puredarwin/
       kern/    le noyau (modèle), un fichier par élément
       bin/     commandes : echo, cat, pwd, ls
       appels/  appels système vus par un programme, un par fichier
@@ -85,8 +106,8 @@ présence vérifiée le 2026-12-26 ; `drivers/` cité comme dossier).
     ./verifier.sh
 
 - Compilé avec `-Werror` : tous les fichiers `.c` et `.S`.
-- Essayé sur un vrai noyau : `bin/` et `appels/` (XNU sur un Mac Intel avec macOS,
+- Essayé sur les vrais noyaux Linux et XNU : `bin/` et `appels/` (XNU sur un Mac Intel avec macOS,
   Linux dans Docker).
-- **Non vérifié** : `kern/` et `autre/` (verrou, ipc, pilote) sont seulement compilés.
-  Ils ne sont ni liés ni exécutés ; `entree.S` en particulier est très incomplet.
-  Rien n'a été essayé sur un système PureDarwin.
+- `kern/` et `autre/` : liés dans les ISO et exercés au démarrage (`essai_qemu.py`).
+  Les essais sont courts : un cas par élément.
+- **Non vérifié** : vraie machine, UEFI, système PureDarwin.

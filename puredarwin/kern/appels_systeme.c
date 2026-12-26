@@ -6,13 +6,21 @@ struct resultat { long valeur; int retenue; };
 int unix_read(long arg, long *valeur);
 int unix_write(long arg, long *valeur);
 int unix_getpid(long arg, long *valeur);
+int unix_open(long arg, long *valeur);
+int unix_close(long arg, long *valeur);
+int unix_fcntl(long arg, long *valeur);
+int unix_getdirentries64(long arg, long *valeur);
 long mach_reply_port(long);
 long mach_task_self(long);
 
 static int (*const sysent[])(long, long *) = {
     [3]  = unix_read,
-    [4]  = unix_write,
-    [20] = unix_getpid,
+    [4]   = unix_write,
+    [5]   = unix_open,
+    [6]   = unix_close,
+    [20]  = unix_getpid,
+    [92]  = unix_fcntl,
+    [344] = unix_getdirentries64,
 };
 static long (*const traps_mach[])(long) = {
     [26] = mach_reply_port,
