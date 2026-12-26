@@ -1,45 +1,39 @@
-/* XNU : deux tables. Appels BSD (errno + retenue) et traps Mach (résultat direct). */
-#include "../autre/noyau.h"
+/* ABI « facon XNU » : la classe (bits 24 a 31) choisit Mach ou BSD ; les
+   erreurs BSD sont positives, avec la retenue levee. */
+#include "k.h"
+#include "numeros.h"
 
-struct resultat { long valeur; int retenue; };
+long trap_mach(struct cadre *c, long n);
 
-int unix_read(long arg, long *valeur);
-int unix_write(long arg, long *valeur);
-int unix_getpid(long arg, long *valeur);
-int unix_open(long arg, long *valeur);
-int unix_close(long arg, long *valeur);
-int unix_fcntl(long arg, long *valeur);
-int unix_getdirentries64(long arg, long *valeur);
-long mach_reply_port(long);
-long mach_task_self(long);
-
-static int (*const sysent[])(long, long *) = {
-    [3]  = unix_read,
-    [4]   = unix_write,
-    [5]   = unix_open,
-    [6]   = unix_close,
-    [20]  = unix_getpid,
-    [92]  = unix_fcntl,
-    [344] = unix_getdirentries64,
-};
-static long (*const traps_mach[])(long) = {
-    [26] = mach_reply_port,
-    [28] = mach_task_self,
-};
-#define TAILLE(t) (long)(sizeof t / sizeof *t)
-
-struct resultat appel_unix(long n, long arg)
+int abi_entree(struct cadre *c)
 {
-    long v = 0;
-    int err = ENOSYS;
-    if (n >= 0 && n < TAILLE(sysent) && sysent[n])
-        err = sysent[n](arg, &v);
-    return (struct resultat){ err ? err : v, err != 0 };
+    long classe = c->rax >> 24, n = c->rax & 0xFFFFFF;
+    if (classe == CLASSE_MACH) {                /* resultat direct, sans retenue */
+        c->rax = trap_mach(c, n);
+        return 0;
+    }
+    long interne = classe == CLASSE_BSD ? numero_interne(n) : classe == CLASSE_AUTRE ? n : -1;
+    c->rax = interne < 0 ? 100000 : interne;    /* inconnu : ENOSYS */
+    c->rflags &= ~1UL;
+    return 1;
 }
-
-long appel_mach(long n, long arg)
+void abi_sortie(struct cadre *c)
 {
-    if (n < 0 || n >= TAILLE(traps_mach) || !traps_mach[n])
-        return KERN_INVALID_ARGUMENT;
-    return traps_mach[n](arg);
+    long r = c->rax;
+    if (r < 0 && r > -4096) { c->rax = errno_bsd(-r); c->rflags |= 1; }
+    else c->rflags &= ~1UL;
+}
+u64 abi_relance(u64 n) { return code_xnu(n); }
+void abi_fils(struct cadre *c)
+{
+    c->rax = 0;
+    c->rdx = 1;                                 /* « je suis l'enfant » */
+    c->rflags &= ~1UL;
+}
+int abi_tube_valide(u64 adresse) { (void)adresse; return 1; }
+long abi_tube(struct cadre *c, u64 adresse, int lit, int ecrit)
+{
+    (void)adresse;
+    c->rdx = ecrit;                             /* les deux fd dans rax et rdx */
+    return lit;
 }

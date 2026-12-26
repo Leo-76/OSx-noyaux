@@ -1,0 +1,355 @@
+# essais du langage du shell : chaque ligne "OK" ou "ECHEC"
+n=0; e=0
+v() { n=$((n+1)); if [ "$2" != "$3" ]; then e=$((e+1)); echo "ECHEC $1 : attendu <$3>, obtenu <$2>"; fi; }
+v if "$(if false; then echo a; elif true; then echo b; else echo c; fi)" b
+v for "$(for i in 1 2 3; do printf %s $i; done)" 123
+i=0; while [ $i -lt 5 ]; do i=$((i+1)); [ $i = 2 ] && continue; [ $i = 4 ] && break; done; v while $i 4
+i=0; until [ $i -ge 3 ]; do i=$((i+1)); done; v until $i 3
+v case "$(case abc.c in *.h) echo h;; *.c|*.s) echo c;; *) echo x;; esac)" c
+f() { local a=dedans; echo "$a $1 $#"; return 3; }
+a=dehors; v fonction "$(f un deux)" "dedans un 2"; f >/dev/null; v return $? 3; v local $a dehors
+v substitution "$(echo $(echo imbrique) `echo anciens`)" "imbrique anciens"
+v arithmetique $((2+3*4-(6/2)%2)) 13
+v affect-arith "$((x=5))$x $((1<2 && 3>=3))" "55 1"
+unset u; v defaut "${u:-def}" def; v affecte "${u:=mis}$u" mismis; v plus "${u:+oui}" oui; v longueur ${#u} 3
+p=/a/b/c.tar.gz; v prefixe ${p##*/} c.tar.gz; v suffixe ${p%.*} /a/b/c.tar; v long ${p%%.*} /a/b/c; v court ${p#*/} a/b/c.tar.gz
+set -- "un deux" trois; v arobase "$(for x in "$@"; do printf '[%s]' "$x"; done)" "[un deux][trois]"
+v etoile "$(for x in $*; do printf '[%s]' $x; done)" "[un][deux][trois]"; shift; v shift "$1 $#" "trois 1"
+IFS=:; l=a:b::c; set -- $l; unset IFS; v ifs $# 4
+v heredoc "$(cat <<FIN
+valeur $((1+1))
+FIN
+)" "valeur 2"
+v heredoc-cite "$(cat <<'FIN'
+$HOME
+FIN
+)" '$HOME'
+v tube-compose "$(for i in b a c; do echo $i; done | { read x; read y; echo $y$x; })" ab
+printf 'un deux trois\n' > /tmp/l; read a b < /tmp/l; v read "$a|$b" "un|deux trois"
+v sous-shell "$(a=1; (a=2); echo $a)" 1
+v groupe "$({ echo g; echo h; } | wc -l)" 2
+v non "$(! false && echo ok)" ok
+v statut "$(false; echo $?)" 1
+v statut-subst "$(y=$(false); echo $?)" 1
+v dup "$(ls /nexiste 2>&1 >/dev/null | wc -l)" 1
+v jokers "$(cd /etc; echo pass*)" passwd
+v tilde "$(HOME=/tmp; echo ~/x)" /tmp/x
+v eval "$(c='echo $z'; z=ev; eval $c)" ev
+echo 'w=source' > /tmp/s; . /tmp/s; v point $w source
+v sh-c "$(sh -c 'echo $1 $0' nom arg)" "arg nom"
+v errexit "$(sh -c 'set -e; false; echo non'; echo $?)" 1
+v piege "$(sh -c 'trap "echo fin" EXIT; echo corps')" "corps
+fin"
+v signal "$(sh -c 'trap "echo recu" USR1; kill -10 $$; echo apres')" "recu
+apres"
+v test "$([ -d /tmp -a ! -f /tmp ] && echo oui)" oui
+v exporte "$(Q=1; export Q; sh -c 'echo $Q')" 1
+sleep 0 & wait $!; v fond $? 0
+v uname "$(uname)" POSIX-NOYAU; v uname-sm "$(uname -s -m)" "POSIX-NOYAU x86_64"; uname a 2>/dev/null; v uname-erreur $? 1
+rm /tmp/l /tmp/s
+x=abc; x=; v affectation-vide "[$x]" "[]"; eval; v eval-vide $? 0
+printf 'poire\npomme\nabricot\npomme\n' > /tmp/u
+v sort-uniq "$(sort /tmp/u | uniq -c | sort -rn | head -1 | tr -s ' ')" " 2 pomme"
+v sort-n "$(printf '10\n9\n100\n' | sort -n | tr '\n' ' ')" "9 10 100 "
+v cut "$(echo a:b:c | cut -d: -f2-)" b:c; v cut-c "$(echo abcdef | cut -c2-4)" bcd
+v tr "$(echo Bonjour | tr a-z A-Z)" BONJOUR; v tr-d "$(echo a1b2 | tr -d '[:digit:]')" ab
+v tail "$(tail -n 2 /tmp/u | tr '\n' ' ')" "abricot pomme "
+v grep "$(grep -c '^po' /tmp/u)" 3; v grep-E "$(grep -E '^(a|z).*t$' /tmp/u)" abricot
+v sed "$(echo 'un deux trois' | sed 's/\(deux\) \(trois\)/\2 \1/')" "un trois deux"
+v sed-n "$(sed -n '2,3p' /tmp/u | tr '\n' ' ')" "pomme abricot "
+v sed-g "$(echo aaa | sed -e 's/a/b/g' -e '$a\
+fin' | tr '\n' ' ')" "bbb fin "
+v expr "$(expr 2 + 3 \* 4)" 14; v expr-motif "$(expr abc123 : '[a-z]*\([0-9]*\)')" 123
+v seq "$(seq 3 | tr '\n' ' ')" "1 2 3 "; v basename "$(basename /a/b.c .c) $(dirname /a/b.c)" "b /a"
+mkdir /tmp/fd /tmp/fd/s; : > /tmp/fd/s/x.c; v find "$(find /tmp/fd -name '*.c')" /tmp/fd/s/x.c
+v xargs "$(printf 'a b\nc\n' | xargs echo z)" "z a b c"
+v tee "$(echo t | tee /tmp/te)$(cat /tmp/te)" tt
+v classe "$(case 7 in [[:digit:]]) echo chiffre;; *) echo autre;; esac)" chiffre
+set -- -a -b val -cd reste; OPTIND=1; o=
+while getopts ab:cd k; do o="$o$k${OPTARG:-}."; done; v getopts "$o$OPTIND" "a.bval.c.d.5"
+OPTIND=1; o=; while getopts :a: k -z -a; do o="$o$k=$OPTARG."; done; v getopts-erreurs "$o" "?=z.:=a."
+alias dire='echo bonjour'
+v alias "$(dire toi)" "bonjour toi"
+alias ls='ls'
+v alias-recursif "$(ls /tmp/te)" /tmp/te
+unalias dire ls
+dire 2>/dev/null; v unalias $? 127
+echo un > /tmp/nc; set -C; { echo deux > /tmp/nc; } 2>/dev/null; v noclobber "$? $(cat /tmp/nc)" "1 un"; echo trois >| /tmp/nc; v force "$(cat /tmp/nc)" trois; set +C
+set -a; AA=1; set +a; v allexport "$(sh -c 'echo $AA')" 1
+mkdir /tmp/c2; cd /tmp/c2
+printf 'a\nb\nc\n' > f1; printf 'b\nc\nd\n' > f2
+v comm "$(comm -12 f1 f2 | tr '\n' ' ')" "b c "
+v comm-3col "$(comm f1 f2 | tr '\t\n' '- ')" "a --b --c -d "
+printf '1 un\n2 deux\n3 trois\n' > j1; printf '1 one\n3 three\n3 tres\n' > j2
+v join "$(join j1 j2 | tr '\n' ';')" "1 un one;3 trois three;3 trois tres;"
+v join-a "$(join -a 1 j1 j2 | grep -c .)" 4
+printf 'x:1\ny:2\n' > j3; v join-t "$(join -t : j3 j3 | tr '\n' ' ')" "x:1:1 y:2:2 "
+v paste "$(paste -d, f1 f2 | tr '\n' ' ')" "a,b b,c c,d "
+v paste-s "$(paste -s -d+ f1)" a+b+c
+printf '1\n2\n3\n4\n5\n' > cinq; split -l 2 cinq m.
+v split "$(cat m.aa | tr '\n' ' ')/$(cat m.ac)" "1 2 /5"
+v split-b "$(printf abcdef | split -b 4; cat xab)" ef
+v cksum "$(printf 123456789 | cksum)" "930766865 9"
+v cksum-vide "$(printf '' | cksum)" "4294967295 0"
+printf abcdefgh > d1; dd if=d1 of=d2 bs=2 skip=1 count=2 2>d.err
+v dd "$(cat d2)" cdef; v dd-compte "$(head -1 d.err)" "2+0 records in"
+v diff-egal "$(diff f1 f1)$?" 0
+v diff "$(diff f1 f2 | tr '\n' ';')" "1d0;< a;3a3;> d;"
+printf 'a\nB\nc\n' > f3; v diff-change "$(diff f1 f3 | tr '\n' ';')" "2c2;< b;---;> B;"
+diff f1 f2 >/dev/null; v diff-code $? 1
+chgrp utilisateurs f1; v chgrp "$(ls -l f1 | tr -s ' ' | cut -d' ' -f4)" utilisateurs
+chgrp inconnu f1 2>/dev/null; v chgrp-inconnu $? 1
+v tty-non "$(echo | tty)" "not a tty"
+v ps "$(ps | grep -c 'ps$')" 1
+v ps-ef "$(ps -ef | grep -c ' 1     0 .*init')" 1
+cd /tmp; rm c2/*; rmdir c2
+mkdir /tmp/f; cd /tmp/f
+mkdir a a/b; echo un > a/x; echo deux > a/b/y; : > a/.c
+cp -R a k; v cp-R "$(cat k/x k/b/y | tr '\n' ' ')" "un deux "
+cp -r a k; v cp-R-existant "$(cat k/a/b/y)" deux
+cp a z 2>/dev/null; v cp-dossier "$?" 1
+cp a/x a/b/y k/b; v cp-plusieurs "$(cat k/b/x k/b/y | tr '\n' ' ')" "un deux "
+echo n | cp -i a/b/y a/x 2>/dev/null; v cp-i-non "$(cat a/x)" un
+chmod 600 a/x; cp -p a/x p; v cp-p "$(ls -l p | cut -c1-10)" -rw-------
+cp a/x a/x 2>/dev/null; v cp-meme "$? $(cat a/x)" "1 un"
+v ls-a "$(ls -a a | tr '\n' ' ')" ". .. .c b x "
+v ls-A "$(ls -A a | tr '\n' ' ')" ".c b x "
+v ls-F "$(ls -F a | tr '\n' ' ')" "b/ x "
+v ls-r "$(ls -r a | tr '\n' ' ')" "x b "
+v ls-d "$(ls -d a)" a
+v ls-R "$(ls -R a | tr '\n' ' ')" "a: b x  a/b: y "
+printf 1234567 > a/g; v ls-S "$(ls -S a/g a/x | tr '\n' ' ')" "a/g a/x "
+v date-e "$(date +%e | tr -d ' ')" "$(date +%d | sed 's/^0//')"
+v ls-l-date "$(ls -l a/x | grep -c ' [A-Z][a-z][a-z] [ 123][0-9] [0-2][0-9]:[0-5][0-9] a/x$')" 1
+v ls-l-total "$(ls -l a | head -1 | cut -c1-5)" total
+mv a/x a/g p k; v mv-plusieurs "$(ls k | tr '\n' ' ')" "a b g p x "
+echo n | mv -i k/g k/p 2>/dev/null; v mv-i-non "$(cat k/g)" 1234567
+mv -f k/g k/p; v mv-f "$(cat k/p)" 1234567
+mv k/p k/p 2>/dev/null; v mv-meme "$?" 1
+rm k 2>/dev/null; v rm-dossier "$?" 1
+rm -f absent; v rm-f "$?" 0
+echo n | rm -i k/x 2>/dev/null; v rm-i-non "$(cat k/x)" un
+rm -r . 2>/dev/null; v rm-point "$?" 1
+rm -rf a k z; v rm-rf "$(ls -A)" ""
+cd /tmp; rmdir f
+mkdir /tmp/g; cd /tmp/g
+v fold "$(echo abcdefgh | fold -w 3 | tr '\n' ' ')" "abc def gh "
+v fold-s "$(echo 'un deux trois' | fold -s -w 8 | tr '\n' '/')" "un deux /trois/"
+v fold-court "$(echo ab | fold)" ab
+v cal-titre "$(cal 12 2026 | head -1 | tr -d ' ')" December2026
+v cal-1er "$(cal 12 2026 | head -3 | tail -1 | tr -s ' ')" " 1 2 3 4 5"
+v cal-bissextile "$(cal 2 2028 | grep -c 29)" 1
+v cal-1752 "$(cal 9 1752 | head -3 | tail -1 | tr -s ' ')" " 1 2 14 15 16"
+v cal-an "$(cal 2026 | grep -c 'Su Mo')" 4
+cal 13 2026 2>/dev/null; v cal-erreur $? 2
+v logname "$(logname)" root
+v nohup "$(nohup echo bien)" bien
+nohup absent 2>/dev/null; v nohup-absent $? 127
+seq 30 > n; v more-tube "$(more n | wc -l | tr -d ' ')" 30
+stty -a </dev/null >s 2>/dev/null; v stty-pas-terminal $? 1
+cd /tmp; rm -r g
+rm -r /tmp/u /tmp/te /tmp/nc /tmp/fd
+mkdir /tmp/c; cd /tmp/c
+v printf-prec "$(printf '%.2s|%+d|%X|%*d|%#o' abc 5 255 3 7 8)" "ab|+5|FF|  7|010"
+v printf-b "$(command -v x >/dev/null; printf '%b' 'a\tb' | od -c | head -1 | tr -s ' ')" '0000000 a \t b'
+v printf-car "$(printf '%d' "'A")" 65
+v printf-bin "$(echo 7 | xargs printf '%03d')" 007
+echo bonjour > a; v file "$(file a . | tr '\n' ' ')" "a: ASCII text .: directory "
+v file-elf "$(file /bin/boite)" "/bin/boite: ELF 64-bit executable"
+pathchk -p bon/nom; v pathchk $? 0
+pathchk -p 'a b' 2>/dev/null; v pathchk-car $? 1
+v getconf "$(getconf NAME_MAX /) $(getconf INT_MAX)" "59 2147483647"
+v time "$( (time -p true) 2>&1 | wc -l | tr -d ' ')" 3
+time -p false 2>/dev/null; v time-statut $? 1
+printf 'abc\000\001def ghi\n' > b
+v uu "$(uuencode b x | uudecode -o /dev/stdout | cksum)" "$(cksum < b)"
+v uu64 "$(uuencode -m b x | uudecode -o /dev/stdout | cksum)" "$(cksum < b)"
+v uu-forme "$(printf Cat | uuencode x | head -2 | tail -1)" '#0V%T'
+v uu64-forme "$(printf Ca | uuencode -m x | head -2 | tail -1)" 'Q2E='
+v strings "$(strings -n 5 b)" "def ghi"
+v tsort "$(echo 'b c a b d d' | tsort | tr '\n' ' ')" "a b c d "
+v expand "$(printf 'a\tb\n' | expand -t 4)" "a   b"
+v unexpand "$(printf '        x  y\n' | unexpand | od -c | head -1 | tr -s ' ')" '0000000 \t x y \n'
+v asa "$(printf ' un\n0deux\n' | asa | tr '\n' /)" "un//deux/"
+logger essai de journal; v logger "$(grep -c 'root: essai de journal' /var/log/messages)" 1
+v locale "$(locale charmap)" ANSI_X3.4-1968
+mesg n; v mesg "$(mesg)" "is n"; mesg y
+v kill-l "$(kill -l 143)" TERM
+sleep 5 & kill -s KILL $!; wait $!; v kill-s $? 137
+v pr "$(printf '1\n2\n3\n4\n' | pr -t -2 -s: | tr '\n' ' ')" "1:3 2:4 "
+v pr-entete "$(echo x | pr -h titre | wc -l | tr -d ' ')" 66
+cd /tmp; rm -r c
+mkdir /tmp/d; cd /tmp/d
+b() { echo "$1" | bc | tr '\n' ' '; }
+v bc-base "$(b '2+3*4; (7-10)/2; 10%3; 2^10')" "14 -1 1 1024 "
+v bc-echelle "$(b 'scale=5; 1/3; sqrt(2); 1.50+2; -.5*3')" ".33333 1.41421 3.50 -1.5 "
+v bc-grand "$(b '2^100')" "1267650600228229401496703205376 "
+v bc-bases "$(b 'obase=16; 255; obase=2; 5; obase=10; ibase=16; FF')" "FF 101 255 "
+v bc-boucle "$(printf 'define f(n) {\n if (n<=1) return (1)\n return (n*f(n-1))\n}\nf(20)\nfor(i=0;i<3;i++) i\ns=0; while(s<5) s+=2\ns\n' | bc | tr '\n' ' ')" "2432902008176640000 0 1 2 6 "
+v bc-tableau "$(printf 'a[3]=7; a[3]*a[3]; length(123.45); scale(1.250)\nx=3; x; (x=4)\n' | bc | tr '\n' ' ')" "49 5 3 3 4 "
+printf 'un\ndeux\ntrois\n' > f
+printf '2s/deux/DEUX/\n$a\nquatre\n.\n1m$\nw\nq\n' | ed -s f; v ed-edite "$(tr '\n' ' ' < f)" "DEUX trois quatre un "
+v ed-affiche "$(printf '/tro/n\n,p\nq\n' | ed -s f | tr '\n\t' '  ')" "2 trois DEUX trois quatre un "
+printf 'g/u/s//U/g\n1d\nu\nw\nq\n' | ed -s f; v ed-global "$(tr '\n' ' ' < f)" "DEUX trois qUatre Un "
+v ed-taille "$(printf 'q\n' | ed f)" 21
+printf 'x\n' | ed -s f >/dev/null; v ed-erreur $? 1
+mkdir src src/s; echo salut > src/a; seq 300 > src/s/b; ln src/a src/c; chmod 700 src/a
+pax -w -f ar src; v pax-liste "$(pax -f ar | sort | tr '\n' ' ')" "src src/a src/c src/s src/s/b "
+v pax-motif "$(pax -f ar 'src/s' | tr '\n' ' ')" "src/s src/s/b "
+mkdir x; cd x; pax -r -f ../ar; v pax-extrait "$(cksum < src/s/b)$(cat src/c)" "$(cksum < ../src/s/b)salut"
+v pax-droits "$(ls -l src/a | cut -c1-10)" -rwx------
+cd ..; mkdir y; pax -rw src y; v pax-copie "$(cat y/src/a; wc -l < y/src/s/b | tr -d ' ')" "salut
+300"
+v pax-tube "$(pax -w src | pax | wc -l | tr -d ' ')" 5
+cd /tmp; rm -r d
+mkdir /tmp/e; cd /tmp/e
+echo abc > a; link a b; v link "$(cat b)" abc; unlink b; v unlink "$(ls)" a
+printf 'x@(#)un 1.0\nrien\n@@(#)deux>z\n' > w; v what "$(what w | tr '\n\t' '  ')" "w:  un 1.0  deux "
+what a >/dev/null; v what-rien $? 1
+seq 10 > n; v csplit-lignes "$(csplit n 3 8 | tr '\n' ' ')" "4 10 7 "
+v csplit-contenu "$(tr '\n' ' ' < xx01)" "3 4 5 6 7 "
+rm xx*; csplit -s -f p n '/^4/' '/^9/'; v csplit-motif "$(head -n 1 p01)$(head -n 1 p02)" 49
+rm p*; csplit -s n '%^5%' '{0}'; v csplit-saute "$(head -n 1 xx00) $(ls xx* | wc -l | tr -d ' ')" "5 1"
+rm xx*; csplit -s n 2 '{3}'; v csplit-repete "$(ls xx* | wc -l | tr -d ' ') $(head -n 1 xx04)" "5 8"
+rm xx*; csplit -s n 5 '/zz/' 2>/dev/null; v csplit-erreur "$? $(ls xx* 2>/dev/null | wc -l | tr -d ' ')" "1 0"
+seq 4000 > g; s=$(cksum < g); compress g; v compress "$(ls g*)" g.Z
+v zcat "$(zcat g | cksum)" "$s"; uncompress g.Z; v uncompress "$(cksum < g) $(ls g*)" "$s g"
+v compress-tube "$(compress < g | uncompress | cksum)" "$s"
+v compress-12 "$(compress -b 12 < g | uncompress | cksum)" "$s"
+printf ab > h; compress h; v compress-inutile "$? $(ls h*)" "2 h"
+echo faux > i.Z; uncompress i 2>/dev/null; v uncompress-faux "$? $(ls i*)" "1 i.Z"
+cd /tmp; rm -r e
+mkdir /tmp/s; cd /tmp/s
+v nice-valeur "$(nice)" 0
+v nice-commande "$(nice nice) $(nice -n 3 nice) $(nice -n -5 nice)" "10 3 -5"
+nice -n 1 absent 2>/dev/null; v nice-absent $? 127
+sleep 20 & p=$!; renice -n 7 -p $p; v renice $? 0
+v renice-groupe "$(nice -n 4 renice -n 0 -p 99999 2>/dev/null; echo $?)" 1
+echo 'renice -n -1 -p $$' | su 1000 2>/dev/null; v renice-refus $? 1
+v df-entete "$(df -P / | head -n 1)" "Filesystem 512-blocks Used Available Capacity Mounted on"
+v df-ligne "$(set -- $(df -k / | tail -n 1); echo "$1 $(($2 == $3 + $4)) $6")" "memoire 1 /"
+echo x > t; exec 3< t; v fuser "$(case " $(fuser t 2>/dev/null) " in *" $$ "*) echo oui;; esac)" oui
+exec 3<&-; v fuser-ferme "$(fuser t 2>/dev/null)" ""
+kill $p; wait $p 2>/dev/null
+v ulimit "$(ulimit) $(ulimit -f)" "4096 4096"
+v ulimit-pose "$( (ulimit -f 2; ulimit) )" 2
+(ulimit -f 1; dd if=/dev/zero of=g bs=512 count=4 2>/dev/null); v ulimit-xfsz $? 153
+v ulimit-taille "$(wc -c < g | tr -d ' ')" 512
+echo 'ulimit -f 8; ulimit -f 100' | su 1000 2>/dev/null; v ulimit-remonter $? 1
+hash -r; v hash-vide "$(hash)" ""
+hash ls cat; v hash "$(hash | sort | tr '\n' ' ')" "/bin/cat /bin/ls "
+PATH=/bin; v hash-path "$(hash)" ""
+hash absent 2>/dev/null; v hash-absent $? 1
+v newgrp "$(printf 'newgrp utilisateurs\nid -g\n' | su 1000)" 100
+v newgrp-refus "$(printf 'newgrp root\nid -g; id -u\n' | su 1000 2>/dev/null | tr '\n' ' ')" "1000 1000 "
+v newgrp-droits "$(printf 'newgrp\nid\n' | su 1000)" "uid=1000(invite) gid=1000(invite)"
+echo 'echo fait-$((6*7)) > /tmp/s/a' | at now 2>/dev/null; sleep 3; v at-now "$(cat a)" fait-42
+echo 'echo non' | at now + 2 hours 2>/dev/null; v at-liste "$(at -l | wc -l | tr -d ' ')" 1
+at -r $(at -l | cut -f1); v at-retrait "$? $(at -l)" "0 "
+echo x | at -t 203001021230 2>m; v at-t "$(cut -d' ' -f4- < m)" "Wed Jan  2 12:30:00 2030"; at -r $(at -l | cut -f1)
+echo x | at 25:00 2>/dev/null; v at-faux $? 1
+echo 'echo lot > /tmp/s/b' | batch 2>/dev/null; sleep 3; v batch "$(cat b)" lot
+echo '1,2 3-5 * * 0 echo x' > c; crontab c; v crontab "$(crontab -l)" "1,2 3-5 * * 0 echo x"
+echo '99 * * * * x' | crontab - 2>/dev/null; v crontab-faux "$? $(crontab -l)" "1 1,2 3-5 * * 0 echo x"
+crontab -r; crontab -l 2>/dev/null; v crontab-retrait $? 1
+echo 'echo "id -u > /tmp/q" | at now' | su 1000 2>/dev/null; sleep 3; v at-utilisateur "$(cat /tmp/q)" 1000
+echo 'ls /var/spool/at' | su 1000 2>/dev/null; v spool-ferme $? 1
+echo 'at -f /var/spool/cron/root now' | su 1000 2>/dev/null; v at-lecture-refusee $? 1
+cd /tmp; rm -r s /tmp/q
+v guillemets-arith "$(echo "a $((1+1)) b")" "a 2 b"
+v guillemets-imbriques "$(echo "x$(echo "y $((2*(3+1))) )")z")" "xy 8 )z"
+rm -rf /tmp/m; mkdir -p /tmp/m/a/b/c; v mkdir-p "$(test -d /tmp/m/a/b/c && mkdir -p /tmp/m/a/b && echo oui)" oui
+mkdir /tmp/m/a 2>/dev/null; v mkdir-existe $? 1
+mkdir -m 700 /tmp/m/d; v mkdir-m "$(ls -ld /tmp/m/d | cut -c1-10)" drwx------
+mkdir -m go-w /tmp/m/e; v mkdir-m-symb "$(ls -ld /tmp/m/e | cut -c1-10)" drwxr-xr-x; rm -r /tmp/m
+# liens symboliques
+rm -rf /tmp/sl /tmp/sl2; mkdir /tmp/sl; cd /tmp/sl; mkdir d; echo un >d/f
+ln -s d ld; ln -s d/f lf; ln -s rien lp
+v lien-lit "$(cat lf ld/f | tr '\n' ' ')" "un un "
+v lien-test "$(test -h lf && test -L ld && test -d ld && ! test -e lp && test -h lp && echo oui)" oui
+v lien-readlink "$(readlink lf)" d/f
+readlink d >/dev/null; v lien-readlink-pas-lien $? 1
+v lien-realpath "$(realpath lf)" /tmp/sl/d/f
+v lien-realpath-dossier "$(realpath ld/../ld/./f)" /tmp/sl/d/f
+v lien-realpath-absent "$(realpath ld/neuf)" /tmp/sl/d/neuf
+realpath -e ld/neuf 2>/dev/null; v lien-realpath-strict $? 1
+v lien-ls "$(ls -l lf | grep -c -- '-> d/f')" 1
+v lien-ls-type "$(ls -ld ld | cut -c1)" l
+v lien-ls-suit "$(ls ld)" f
+v lien-ls-marque "$(ls -F | tr '\n' ' ')" "d/ ld@ lf@ lp@ "
+v lien-ls-L "$(ls -lL lf | cut -c1)" -
+ln -s b1 b2; ln -s b2 b1; cat b1 2>/dev/null; v lien-boucle $? 1; rm b1 b2
+echo deux >lp; v lien-cree-cible "$(cat rien)" deux; rm rien
+ln -s ../d d/retour; v lien-relatif "$(cat ld/retour/retour/f)" un
+v lien-find "$(find . -type l | sort | tr '\n' ' ')" "./d/retour ./ld ./lf ./lp "
+v lien-find-L "$(find -L ld -name f 2>/dev/null)" ld/f
+rm d/retour
+cp -R /tmp/sl /tmp/sl2; v lien-cp-R "$(readlink /tmp/sl2/ld) $(readlink /tmp/sl2/lf)" "d d/f"
+cp lf copie; v lien-cp "$(test -h copie || cat copie)" un
+cp -R -L /tmp/sl/ld /tmp/sl2/vrai; v lien-cp-L "$(cat /tmp/sl2/vrai/f)" un
+mv lf lf2; v lien-mv "$(readlink lf2) $(cat d/f)" "d/f un"
+rm -r /tmp/sl2; ln -s /tmp/sl/d /tmp/sl2; rm -r /tmp/sl2; v lien-rm "$(cat d/f)" un
+mkdir a; ln -s ../d a/vers; rm -rf a; v lien-rm-r "$(cat d/f)" un
+ln d/f dur; ln -sf d/f ld2; ln -sf dur ld2; v lien-ln-f "$(readlink ld2)" dur
+ln -s d/f lf2 2>/dev/null; v lien-existe $? 1
+pax -w -f /tmp/sl.tar ld lf2; mkdir x; cd x; pax -r -f /tmp/sl.tar; v lien-pax "$(readlink ld) $(readlink lf2)" "d d/f"; cd ..
+ln -s d /tmp/sl/x/dehors; pax -w -f /tmp/sl2.tar d/f; rm -r x; mkdir x; cd x; ln -s ../d d; pax -r -f /tmp/sl2.tar 2>/dev/null; v lien-pax-refus $? 1; cd ..
+ln -s /etc /disque/le 2>/dev/null && { v lien-disque "$(test -f /disque/le/passwd && echo oui)" oui; rm /disque/le; }
+cd /tmp; rm -r sl sl.tar sl2.tar
+# timeout
+timeout 5 true; v delai-fini $? 0
+timeout 5 sh -c 'exit 7'; v delai-code $? 7
+timeout 1 sleep 5; v delai-expire $? 124
+timeout 0.2s sleep 5; v delai-decimal $? 124
+timeout -p -s INT 1 sleep 5; v delai-preserve $? 130
+timeout -k 1 1 sh -c 'trap "" TERM; sleep 9' 2>/dev/null; v delai-k $? 137
+timeout -f 1 sleep 5; v delai-devant $? 124
+timeout 1 /tmp/absent 2>/dev/null; v delai-absent $? 127
+timeout x true 2>/dev/null; v delai-usage $? 125
+# messages traduits
+mkdir -p /tmp/l/fr/LC_MESSAGES; cd /tmp/l
+cat >a.c <<'FIN'
+/* gettext("commentaire") */
+int main(void) { printf(gettext("bonjour\n")); gettext("de" "ux"); ngettext("un fichier", "%d fichiers", n); dgettext("d", "trois"); }
+FIN
+xgettext -n -d base a.c; v xg-nombre "$(grep -c '^msgid ' base.po)" 4
+v xg-pluriel "$(grep -c '^msgid_plural' base.po) $(grep -c commentaire base.po)" "1 0"
+v xg-ligne "$(grep -c '^#: a.c:2' base.po)" 4
+xgettext -j -d base a.c; v xg-joint "$(grep -c '^msgid ' base.po)" 4
+cat >fr.po <<'FIN'
+msgid ""
+msgstr "Plural-Forms: nplurals=2; plural=(n > 1);\n"
+msgid "hello"
+msgstr "salut"
+msgid "one file"
+msgid_plural "%d files"
+msgstr[0] "un fichier"
+msgstr[1] "des fichiers"
+#, fuzzy
+msgid "maybe"
+msgstr "peut-etre"
+FIN
+msgfmt -c -o fr/LC_MESSAGES/essai.mo fr.po; v msgfmt $? 0
+export TEXTDOMAINDIR=/tmp/l
+v gettext-C "$(gettext essai hello)" hello
+v gettext-fr "$(LANG=fr_FR.UTF-8 gettext essai hello)" salut
+v gettext-flou "$(LANG=fr gettext essai maybe)" maybe
+v ngettext-0 "$(LANG=fr ngettext essai 'one file' '%d files' 0)" "un fichier"
+v ngettext-2 "$(LANG=fr ngettext essai 'one file' '%d files' 2)" "des fichiers"
+v ngettext-C "$(ngettext essai 'one file' '%d files' 0)" "%d files"
+v gettext-s "$(LANG=fr gettext -d essai -s hello hello)" "salut salut"
+v gettext-LANGUAGE "$(LANG=de LANGUAGE=es:fr gettext essai hello)" salut
+printf 'msgid "a\\n"\nmsgstr "b"\n' >mauvais.po; msgfmt -c -o m.mo mauvais.po 2>/dev/null; v msgfmt-controle $? 1
+unset TEXTDOMAINDIR; cd /tmp; rm -r l
+ln -s absent /tmp/pend
+v realpath-lien-pendant "$(realpath -E /tmp/pend)" /tmp/absent
+v readlink-pas-un-lien "$(readlink /etc/passwd 2>&1 >/dev/null | grep -c passwd)" 1
+timeout -s kill 1 sleep 5; v timeout-casse $? 137
+printf 'gettext("un"); gettext("deux"); autre("trois");\n' >/tmp/x.c; printf 'msgid "un"\nmsgstr ""\n' >/tmp/x.po
+xgettext -a -p /tmp -d tout -x /tmp/x.po /tmp/x.c; v xgettext-x "$(grep -c '^msgid' /tmp/tout.po)" 2
+xgettext -K '' -K autre -p /tmp -d k /tmp/x.c; v xgettext-K-vide "$(grep '^msgid' /tmp/k.po)" 'msgid "trois"'
+rm /tmp/pend /tmp/x.c /tmp/x.po /tmp/tout.po /tmp/k.po
+essai_if >/tmp/if.log 2>&1; v interfaces $? 0; cat /tmp/if.log; rm /tmp/if.log
+essai_fp >/tmp/fp.log 2>&1; v virgule $? 0; cat /tmp/fp.log; rm /tmp/fp.log
+essai_vi >/tmp/vi.log 2>&1; v editeur $? 0; cat /tmp/vi.log; rm /tmp/vi.log
+echo "shell : $((n-e))/$n"
