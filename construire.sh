@@ -19,6 +19,7 @@ menuentry "Noyau a la facon de XNU / PureDarwin" {
     set gfxpayload=text
 }
 FIN
-docker run --rm --platform linux/amd64 -v "$PWD/build:/b" "${IMAGE:-posix-noyau-outils}" \
+[ -n "${IMAGE-}" ] || { IMAGE=osx-noyaux-outils; docker build -q --platform linux/amd64 -t $IMAGE - < Dockerfile >/dev/null; }
+docker run --rm --platform linux/amd64 -v "$PWD/build:/b" "$IMAGE" \
     grub-mkrescue -o /b/osx.iso /b/cd >/dev/null 2>&1
 ls -l build/osx.iso
