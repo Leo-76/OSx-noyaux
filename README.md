@@ -1,6 +1,6 @@
 # osx-noyaux
 
-Deux noyaux d'apprentissage, « à la Linux » et « à la XNU ». Ni Linux, ni PureDarwin, sans lien avec Apple.
+Deux noyaux d'apprentissage, «  Linux » et « XNU »
 Essayé sous QEMU seulement.
 
     make iso          # build/osx.iso (x86_64-elf-gcc + Docker)
